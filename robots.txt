@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /poptavka.php
+
+Sitemap: https://autopazdera.cz/sitemap.xml
