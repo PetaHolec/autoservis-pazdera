@@ -164,6 +164,7 @@
         if (j.error === 'slot') { err.textContent = 'Tento termín si mezitím někdo zarezervoval. Vyberte prosím jiný.'; err.hidden = false; if (pick && pick.refresh) pick.refresh(); return; }
         if (j.error === 'email') { err.textContent = 'Zkontrolujte prosím e-mail, na ten vám přijde potvrzení.'; err.hidden = false; form.email.focus(); return; }
         if (!r.ok || !j.ok) throw new Error(j.error || 'send');
+        window.pzTrack && window.pzTrack('generate_lead', { form: 'rezervace' });
         done(`<div class="form__msg" role="status"><h3>Díky, rezervace dorazila.</h3><p>Termín ${j.slot || ''} vám potvrdím e-mailem, případně navrhnu jiný. Když to spěchá, zavolejte na <a href="tel:${CFG.phoneIntl}">${CFG.phone}</a>.</p></div>`);
       } catch (_) {
         // záloha: otevřít e-mail s vyplněnou zprávou
@@ -260,4 +261,95 @@
   document.querySelectorAll('#menu a').forEach((a) => a.addEventListener('click', () => set(false)));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && top.classList.contains('is-menu')) { set(false); b.focus(); } });
   matchMedia('(min-width: 861px)').addEventListener('change', (m) => m.matches && set(false));
+})();
+
+/* ── Souhlas s cookies, Google Analytics 4 a mapa ───────────
+   Volba se ukládá do localStorage „pazdera-souhlas“ na 12 měsíců.
+   GA se načte jen po souhlasu s analytikou a jen když je vyplněné SITE.gaId.
+   Mapa Google se načte jen po souhlasu s mapou (nebo kliknutím na „Zobrazit mapu“). */
+(() => {
+  const CFG = window.PAZDERA || {};
+  const KEY = 'pazdera-souhlas', TTL = 365 * 864e5;
+  const read = () => { try { const c = JSON.parse(localStorage.getItem(KEY)); return c && Date.now() - c.t < TTL ? c : null; } catch (e) { return null; } };
+  let c = read();
+
+  let gaOn = false;
+  const ga = () => {
+    if (gaOn || !CFG.gaId) return;
+    gaOn = true;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { dataLayer.push(arguments); };
+    gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+    gtag('js', new Date());
+    gtag('config', CFG.gaId);
+    const sc = document.createElement('script');
+    sc.async = true; sc.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(CFG.gaId);
+    document.head.appendChild(sc);
+  };
+  const gaOff = () => {
+    if (CFG.gaId) window['ga-disable-' + CFG.gaId] = true;
+    const host = location.hostname.split('.');
+    document.cookie.split(';').map((x) => x.split('=')[0].trim()).filter((n) => /^_ga/.test(n)).forEach((n) => {
+      for (let i = 0; i < host.length; i++) {
+        const d = host.slice(i).join('.');
+        document.cookie = `${n}=; Max-Age=0; path=/; domain=${d}`;
+      }
+      document.cookie = `${n}=; Max-Age=0; path=/`;
+    });
+  };
+  // měření kliknutí na telefon, e-mail a trasu (jen když GA běží)
+  window.pzTrack = (ev, p) => { if (gaOn && window.gtag) gtag('event', ev, p || {}); };
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+    const h = a.getAttribute('href');
+    if (h.startsWith('tel:')) pzTrack('click_to_call');
+    else if (h.startsWith('mailto:')) pzTrack('click_email');
+    else if (/google\.[a-z]+\/maps/.test(h)) pzTrack('click_route');
+  });
+
+  const maps = () => document.querySelectorAll('[data-map]').forEach((m) => {
+    if (m.querySelector('iframe')) return;
+    m.innerHTML = `<iframe src="${m.dataset.src}" title="${m.dataset.title}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>`;
+    m.classList.add('is-on');
+  });
+
+  const apply = () => { if (c && c.a) ga(); else gaOff(); if (c && c.m) maps(); };
+  const save = (a, m) => { c = { a: !!a, m: !!m, t: Date.now(), v: 1 }; try { localStorage.setItem(KEY, JSON.stringify(c)); } catch (e) {} close(); apply(); };
+
+  // lišta
+  const bar = document.createElement('div');
+  bar.className = 'cc'; bar.setAttribute('role', 'dialog'); bar.setAttribute('aria-labelledby', 'cc-h'); bar.hidden = true;
+  bar.innerHTML = `<div class="cc__in">
+    <h2 id="cc-h">Cookies</h2>
+    <p>Web potřebuje jen nezbytné ukládání. Se svolením měřím návštěvnost (Google Analytics) a zobrazuji mapu Google. <a href="${CFG.cookiesUrl || '/cookies/'}">Více o cookies</a></p>
+    <div class="cc__opts" hidden>
+      <label><input type="checkbox" checked disabled> Nezbytné</label>
+      <label><input type="checkbox" data-cc="a"> Měření návštěvnosti</label>
+      <label><input type="checkbox" data-cc="m"> Mapa Google</label>
+    </div>
+    <div class="cc__btns">
+      <button class="btn btn--blue" type="button" data-cc-all>Přijmout vše</button>
+      <button class="btn btn--line" type="button" data-cc-none>Odmítnout</button>
+      <button class="btn btn--line" type="button" data-cc-set>Nastavení</button>
+      <button class="btn btn--blue" type="button" data-cc-save hidden>Uložit výběr</button>
+    </div>
+  </div>`;
+  const opts = bar.querySelector('.cc__opts'), setB = bar.querySelector('[data-cc-set]'), saveB = bar.querySelector('[data-cc-save]');
+  const box = (k) => bar.querySelector(`[data-cc="${k}"]`);
+  const open = (detail) => {
+    box('a').checked = !!(c && c.a); box('m').checked = !!(c && c.m);
+    opts.hidden = !detail; setB.hidden = !!detail; saveB.hidden = !detail;
+    bar.hidden = false;
+  };
+  function close() { bar.hidden = true; }
+  bar.querySelector('[data-cc-all]').addEventListener('click', () => save(true, true));
+  bar.querySelector('[data-cc-none]').addEventListener('click', () => save(false, false));
+  setB.addEventListener('click', () => open(true));
+  saveB.addEventListener('click', () => save(box('a').checked, box('m').checked));
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-cc-open]')) open(true);
+    if (e.target.closest('[data-map-load]')) save(c ? c.a : false, true);
+  });
+  const mount = () => { document.body.appendChild(bar); if (!c) open(false); apply(); };
+  document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', mount) : mount();
 })();

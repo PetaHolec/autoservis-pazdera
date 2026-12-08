@@ -45,6 +45,16 @@ function load($id) {
     return is_file($f) ? json_decode(file_get_contents($f), true) : null;
 }
 function save($b) { file_put_contents(DATA_DIR . "/{$b['id']}.json", json_encode($b, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX); }
+// Ochrana osobních údajů: rezervace se mažou rok po termínu (viz stránka Ochrana osobních údajů).
+const KEEP_DAYS = 365;
+function purge_old() {
+    $limit = date('Y-m-d', strtotime('-' . KEEP_DAYS . ' days'));
+    foreach (glob(DATA_DIR . '/*.json') ?: [] as $f) {
+        $b = json_decode(file_get_contents($f), true);
+        $d = substr($b['slot'] ?? '', 0, 10);
+        if (($d && $d < $limit) || (!$d && filemtime($f) < time() - KEEP_DAYS * 86400)) @unlink($f);
+    }
+}
 function all_bookings() { $o = []; foreach (glob(DATA_DIR . '/*.json') ?: [] as $f) { $b = json_decode(file_get_contents($f), true); if ($b) $o[] = $b; } return $o; }
 
 /* ── termíny ─────────────────────────────────────────────── */
@@ -111,7 +121,7 @@ function send_mail($to, $subject, $intro, $b, $buttons = [], $outro = '') {
     $rows = [['Termín', slot_text($b['slot'])], ['Jméno', $b['jmeno']], ['Telefon', $b['telefon']], ['E-mail', $b['email']], ['Auto', $b['vuz']], ['Služba', $b['sluzba']], ['Co je potřeba', $b['zprava']]];
     $txt = "$intro\n\n";
     $html = '<div style="font-family:Arial,Helvetica,sans-serif;color:#15202b;max-width:560px;margin:0 auto;padding:24px">'
-        . '<p style="font-size:13px;font-weight:bold;letter-spacing:.06em;color:#0670ac;margin:0 0 16px">' . h($CFG['brand']) . '</p>'
+        . '<p style="font-size:13px;font-weight:bold;letter-spacing:.06em;color:#1565c0;margin:0 0 16px">' . h($CFG['brand']) . '</p>'
         . '<p style="font-size:16px;line-height:1.5;margin:0 0 18px">' . nl2br(h($intro)) . '</p>'
         . '<table style="width:100%;border-collapse:collapse;font-size:15px;margin:0 0 22px">';
     foreach ($rows as [$l, $v]) {
@@ -146,7 +156,7 @@ function send_mail($to, $subject, $intro, $b, $buttons = [], $outro = '') {
 }
 function link_for($b, $role, $do = '') { $t = $role === 'owner' ? $b['tOwner'] : $b['tCustomer']; return base_url() . 'rezervace.php?r=' . $b['id'] . '&t=' . $t . ($do ? "&do=$do" : ''); }
 function action_buttons($b, $role) {
-    return [['Přijmout', link_for($b, $role, 'accept'), '#1d8a4a'], ['Odmítnout', link_for($b, $role, 'decline'), '#b3261e'], ['Navrhnout jiný termín', link_for($b, $role, 'propose'), '#0670ac']];
+    return [['Přijmout', link_for($b, $role, 'accept'), '#1d8a4a'], ['Odmítnout', link_for($b, $role, 'decline'), '#b3261e'], ['Navrhnout jiný termín', link_for($b, $role, 'propose'), '#1565c0']];
 }
 function to_of($b, $role) { return $role === 'owner' ? OWNER : $b['email']; }
 function other($role) { return $role === 'owner' ? 'customer' : 'owner'; }
@@ -155,7 +165,7 @@ function mail_confirmed($b) {
     foreach (['owner', 'customer'] as $role) {
         $intro = $role === 'owner' ? "Termín je potvrzený. {$b['jmeno']} přijede " . slot_text($b['slot']) . '.' : 'Váš termín v autoservisu je potvrzený. Těším se na vás ' . slot_text($b['slot']) . '.';
         send_mail(to_of($b, $role), 'Potvrzený termín: ' . slot_text($b['slot']), $intro, $b,
-            [['Přidat do Google Kalendáře', gcal_url($b), '#0670ac'], ['Stáhnout do kalendáře (.ics)', base_url() . "rezervace.php?a=ics&r={$b['id']}&t=" . ($role === 'owner' ? $b['tOwner'] : $b['tCustomer']), '#15202b']],
+            [['Přidat do Google Kalendáře', gcal_url($b), '#1565c0'], ['Stáhnout do kalendáře (.ics)', base_url() . "rezervace.php?a=ics&r={$b['id']}&t=" . ($role === 'owner' ? $b['tOwner'] : $b['tCustomer']), '#15202b']],
             $role === 'customer' ? 'Kdyby se něco změnilo, zavolejte prosím.' : '');
     }
 }
@@ -169,7 +179,7 @@ function page($title, $inner) {
     header('X-Robots-Tag: noindex');
     echo '<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
         . '<title>' . h($title) . ' | ' . h($CFG['short']) . '</title>'
-        . '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&display=swap">'
+        . ''
         . '<link rel="stylesheet" href="assets/site.css?v=' . $v . '"><link rel="icon" href="assets/favicon.png"><script>window.PAZDERA=' . $cfg . '</script></head><body class="rzp">'
         . '<header class="rzp__top"><div class="wrap"><a href="./" class="rzp__logo"><img src="assets/logo.png" alt="" width="44" height="44"><span>' . h($CFG['brand']) . '</span></a><a class="btn btn--blue" href="tel:' . h($CFG['phoneIntl']) . '">' . h($CFG['phone']) . '</a></div></header>'
         . '<main class="rzp__main"><div class="wrap"><div class="rzp__card">' . $inner . '</div></div></main>'
@@ -187,7 +197,7 @@ function picker_html() {
 }
 
 /* ── směrování ───────────────────────────────────────────── */
-store_init();
+store_init(); purge_old();
 $a = $_GET['a'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
@@ -212,7 +222,7 @@ if ($id !== '') {
         }
         if ($op === 'decline') {
             $b['status'] = 'declined'; $b['log'][] = [date('c'), $role, 'decline']; save($b);
-            if ($role === 'owner') send_mail($b['email'], 'Termín nemůžeme uskutečnit', 'Omlouváme se, ale termín ' . slot_text($b['slot']) . " nejsme schopni uskutečnit.\nZkuste prosím vybrat jiný termín na webu, nebo zavolejte a domluvíme se.", $b, [['Vybrat jiný termín', base_url() . '#zadost', '#0670ac']]);
+            if ($role === 'owner') send_mail($b['email'], 'Termín nemůžeme uskutečnit', 'Omlouváme se, ale termín ' . slot_text($b['slot']) . " nejsme schopni uskutečnit.\nZkuste prosím vybrat jiný termín na webu, nebo zavolejte a domluvíme se.", $b, [['Vybrat jiný termín', base_url() . '#zadost', '#1565c0']]);
             else send_mail(OWNER, 'Zákazník termín odmítl', "{$b['jmeno']} odmítl(a) termín " . slot_text($b['slot']) . '.', $b);
             page('Termín odmítnut', '<h1>Termín je odmítnutý</h1><p>' . ($role === 'owner' ? 'Zákazníkovi odešel e-mail s omluvou.' : 'Dali jsme vědět autoservisu. Když budete chtít jiný termín, zavolejte nebo vyberte nový na webu.') . '</p>');
         }
