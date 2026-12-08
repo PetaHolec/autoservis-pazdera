@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
 Disallow: /poptavka.php
+Disallow: /rezervace.php
 
 Sitemap: https://autopazdera.cz/sitemap.xml

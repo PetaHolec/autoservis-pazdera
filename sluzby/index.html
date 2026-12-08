@@ -19,9 +19,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&display=swap">
-<link rel="stylesheet" href="../assets/site.css?v=09b1bf8c">
+<link rel="stylesheet" href="../assets/site.css?v=5b6e92e9">
 <script>window.PAZDERA={"hours":{"1":["07:00-11:30","12:30-16:00"],"2":["07:00-11:30","12:30-16:00"],"3":["07:00-11:30","12:30-16:00"],"4":["07:00-11:30","12:30-16:00"],"5":["07:00-11:30","12:30-16:00"],"6":[],"7":[]},"phone":"737 916 425","phoneIntl":"+420737916425","email":"tom@autopazdera.cz"}</script>
-<script src="../assets/site.js?v=09b1bf8c" defer></script>
+<script src="../assets/site.js?v=5b6e92e9" defer></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Úvod","item":"https://autopazdera.cz/"},{"@type":"ListItem","position":2,"name":"Služby","item":"https://autopazdera.cz/sluzby/"}]}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","name":"Služby autoservisu","itemListElement":[{"@type":"ListItem","position":1,"name":"Pneuservis","url":"https://autopazdera.cz/sluzby/pneuservis/"},{"@type":"ListItem","position":2,"name":"Kompletní servis","url":"https://autopazdera.cz/sluzby/servis-a-udrzba/"},{"@type":"ListItem","position":3,"name":"Klimatizace","url":"https://autopazdera.cz/sluzby/klimatizace/"},{"@type":"ListItem","position":4,"name":"Autoskla","url":"https://autopazdera.cz/sluzby/autoskla/"},{"@type":"ListItem","position":5,"name":"Automatické převodovky","url":"https://autopazdera.cz/sluzby/automaticke-prevodovky/"},{"@type":"ListItem","position":6,"name":"Diagnostika","url":"https://autopazdera.cz/sluzby/diagnostika/"},{"@type":"ListItem","position":7,"name":"Mechanické opravy","url":"https://autopazdera.cz/sluzby/mechanicke-opravy/"},{"@type":"ListItem","position":8,"name":"Seřízení motoru","url":"https://autopazdera.cz/sluzby/serizeni-motoru/"},{"@type":"ListItem","position":9,"name":"Klempířské opravy","url":"https://autopazdera.cz/sluzby/klempirske-opravy/"},{"@type":"ListItem","position":10,"name":"Tažná zařízení","url":"https://autopazdera.cz/sluzby/tazna-zarizeni/"},{"@type":"ListItem","position":11,"name":"Díly, pneumatiky a doplňky","url":"https://autopazdera.cz/sluzby/prodej/"}]}</script>
 </head>
@@ -82,23 +82,24 @@
         </div>
       </div>
 
-      <form class="form" id="zadost" action="../poptavka.php" method="post" data-form novalidate>
+      <form class="form" id="zadost" action="../rezervace.php" method="post" data-form novalidate>
         <div data-form-body>
-          <h3>Žádost o termín</h3>
-          <p class="form__intro">Napište, co auto potřebuje. Ozvu se vám a domluvíme termín.</p>
+          <h3>Rezervace termínu</h3>
+          <p class="form__intro">Vyberte den a čas a napište, co auto potřebuje. Termín vám potvrdím e-mailem.</p>
+          <fieldset class="pick" data-pick data-slot="60" data-horizon="42" data-taken-url="../rezervace.php?a=taken"><legend>Den a čas <i>*</i></legend><div class="pick__cal" data-pick-cal></div><div class="pick__slots" data-pick-slots></div><p class="pick__sel" data-pick-sel aria-live="polite"></p><input type="hidden" name="datum" required><input type="hidden" name="cas" required></fieldset>
           <div class="form__grid">
             <div class="field"><label for="f-jmeno">Jméno <i>*</i></label><input id="f-jmeno" name="jmeno" autocomplete="name" required></div>
             <div class="field"><label for="f-tel">Telefon <i>*</i></label><input id="f-tel" name="telefon" type="tel" autocomplete="tel" inputmode="tel" required></div>
-            <div class="field"><label for="f-email">E-mail <small>nepovinné</small></label><input id="f-email" name="email" type="email" autocomplete="email"></div>
+            <div class="field"><label for="f-email">E-mail <i>*</i></label><input id="f-email" name="email" type="email" autocomplete="email" required></div>
             <div class="field"><label for="f-vuz">Auto</label><input id="f-vuz" name="vuz" placeholder="Např. Octavia, 2016, 1.6 TDI"></div>
             <div class="field"><label for="f-sluzba">Služba</label><select id="f-sluzba" name="sluzba"><option value="">Vyberte</option><option>Pneuservis</option><option>Kompletní servis</option><option>Klimatizace</option><option>Autoskla</option><option>Automatické převodovky</option><option>Diagnostika</option><option>Mechanické opravy</option><option>Seřízení motoru</option><option>Klempířské opravy</option><option>Tažná zařízení</option><option>Díly, pneumatiky a doplňky</option><option>Něco jiného</option></select></div>
-            <div class="field"><label for="f-termin">Kdy by se vám hodilo</label><input id="f-termin" name="termin" placeholder="Třeba příští týden ráno"></div>
+            
             <div class="field field--full"><label for="f-zprava">Co auto potřebuje</label><textarea id="f-zprava" name="zprava" rows="4"></textarea></div>
           </div>
           <div class="form__hp" aria-hidden="true"><label for="f-web">Nevyplňujte</label><input id="f-web" name="web" tabindex="-1" autocomplete="off"></div>
           <p class="form__err" data-form-err role="alert" hidden></p>
-          <button class="btn btn--blue" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Odeslat žádost</button>
-          <p class="form__note">Údaje použiju jen k tomu, abych se vám ozval.</p>
+          <button class="btn btn--blue" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Odeslat rezervaci</button>
+          <p class="form__note">Údaje použiju jen k domluvě termínu.</p>
         </div>
       </form>
     </div>

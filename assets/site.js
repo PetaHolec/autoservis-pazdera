@@ -73,7 +73,74 @@
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { if (!hold && !d.hidden) go(i + 1); }, 7000);
   });
 
-  /* ── formulář: žádost o termín ───────────────────────── */
+  /* ── výběr termínu (kalendář + časy) ─────────────────── */
+  const pad = (n) => String(n).padStart(2, '0');
+  const iso = (dt) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+  const DNY = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
+  const MES = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+  $$('[data-pick]').forEach((box) => {
+    const hours = CFG.hours || {}, step = +box.dataset.slot || 60, horizon = +box.dataset.horizon || 42;
+    const cal = $('[data-pick-cal]', box), slotsEl = $('[data-pick-slots]', box), sel = $('[data-pick-sel]', box);
+    const inD = $('input[name="datum"]', box), inT = $('input[name="cas"]', box);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const first = new Date(today); first.setDate(first.getDate() + 1);
+    const last = new Date(today); last.setDate(last.getDate() + horizon);
+    let taken = new Set(), view = new Date(first.getFullYear(), first.getMonth(), 1), day = null;
+    const daySlots = (dt) => {
+      const out = [];
+      (hours[((dt.getDay() + 6) % 7) + 1] || []).forEach((rg) => {
+        const [a, b] = rg.split('-').map((t) => { const [h, m] = t.split(':'); return +h * 60 + +m; });
+        for (let t = a; t + step <= b; t += step) out.push(`${pad(Math.floor(t / 60))}:${pad(t % 60)}`);
+      });
+      return out;
+    };
+    const free = (dt) => daySlots(dt).filter((t) => !taken.has(`${iso(dt)} ${t}`));
+    const pickable = (dt) => dt >= first && dt <= last && free(dt).length > 0;
+    const renderSlots = () => {
+      if (!day) { slotsEl.innerHTML = '<p class="pick__hint">Nejdřív vyberte den v kalendáři.</p>'; return; }
+      const list = daySlots(day);
+      slotsEl.innerHTML = `<p class="pick__day">${DNY[day.getDay()]} ${day.getDate()}. ${day.getMonth() + 1}.</p><div class="pick__times">${list.map((t) => {
+        const busy = taken.has(`${iso(day)} ${t}`);
+        return `<button type="button" class="pick__t" data-t="${t}"${busy ? ' disabled' : ''} aria-pressed="${inD.value === iso(day) && inT.value === t}">${t.replace(/^0/, '')}${busy ? '<small>obsazeno</small>' : ''}</button>`;
+      }).join('')}</div>`;
+    };
+    const renderCal = () => {
+      const y = view.getFullYear(), m = view.getMonth();
+      const start = new Date(y, m, 1), offset = (start.getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+      const canPrev = new Date(y, m, 0) >= first, canNext = new Date(y, m + 1, 1) <= last;
+      let cells = '';
+      for (let k = 0; k < offset; k++) cells += '<span></span>';
+      for (let n = 1; n <= days; n++) {
+        const dt = new Date(y, m, n), ok = pickable(dt), on = day && iso(dt) === iso(day);
+        cells += `<button type="button" class="pick__d${on ? ' is-on' : ''}" data-d="${iso(dt)}"${ok ? '' : ' disabled'} aria-label="${DNY[dt.getDay()]} ${n}. ${m + 1}."${on ? ' aria-pressed="true"' : ''}>${n}</button>`;
+      }
+      cal.innerHTML = `<div class="pick__head"><button type="button" class="pick__nav" data-nav="-1"${canPrev ? '' : ' disabled'} aria-label="Předchozí měsíc">‹</button><strong>${MES[m]} ${y}</strong><button type="button" class="pick__nav" data-nav="1"${canNext ? '' : ' disabled'} aria-label="Další měsíc">›</button></div><div class="pick__grid"><b>Po</b><b>Út</b><b>St</b><b>Čt</b><b>Pá</b><b>So</b><b>Ne</b>${cells}</div>`;
+    };
+    const show = () => {
+      sel.textContent = inD.value && inT.value ? `Vybraný termín: ${DNY[new Date(inD.value + 'T12:00').getDay()]} ${+inD.value.slice(8)}. ${+inD.value.slice(5, 7)}. v ${inT.value.replace(/^0/, '')}` : '';
+      box.classList.toggle('is-done', !!(inD.value && inT.value));
+    };
+    cal.addEventListener('click', (e) => {
+      const nb = e.target.closest('[data-nav]'); if (nb) { view = new Date(view.getFullYear(), view.getMonth() + +nb.dataset.nav, 1); renderCal(); return; }
+      const db = e.target.closest('[data-d]'); if (!db || db.disabled) return;
+      day = new Date(db.dataset.d + 'T00:00'); renderCal(); renderSlots();
+      if (matchMedia('(max-width: 860px)').matches) slotsEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+    slotsEl.addEventListener('click', (e) => {
+      const tb = e.target.closest('[data-t]'); if (!tb || tb.disabled) return;
+      inD.value = iso(day); inT.value = tb.dataset.t; box.removeAttribute('aria-invalid'); renderSlots(); show();
+    });
+    box.refresh = async () => {
+      try { const r = await fetch(box.dataset.takenUrl, { headers: { Accept: 'application/json' } }); const j = await r.json(); taken = new Set(j.taken || []); } catch (_) { /* bez serveru: všechny termíny volné */ }
+      if (inD.value && taken.has(`${inD.value} ${inT.value}`)) { inD.value = ''; inT.value = ''; show(); }
+      renderCal(); renderSlots();
+    };
+    renderCal(); renderSlots(); box.refresh();
+    const pf = box.closest('[data-pick-form]');
+    if (pf) pf.addEventListener('submit', (e) => { if (!inD.value || !inT.value) { e.preventDefault(); box.setAttribute('aria-invalid', 'true'); const er = $('[data-form-err]', pf); if (er) { er.textContent = 'Vyberte prosím den a čas.'; er.hidden = false; } } });
+  });
+
+  /* ── formulář: rezervace termínu ─────────────────────── */
   const form = $('[data-form]');
   if (form) {
     const q = new URLSearchParams(location.search);
@@ -84,19 +151,23 @@
     form.addEventListener('submit', async (e) => {
       e.preventDefault(); err.hidden = true;
       let bad = null;
-      $$('[required]', form).forEach((f) => { const v = f.value.trim(); const inv = !v || (f.type === 'tel' && v.replace(/\D/g, '').length < 9); f.setAttribute('aria-invalid', String(inv)); if (inv && !bad) bad = f; });
-      if (bad) { err.textContent = 'Vyplňte prosím jméno a telefon, ať se vám můžu ozvat.'; err.hidden = false; bad.focus(); return; }
+      $$('.field [required]', form).forEach((f) => { const v = f.value.trim(); const inv = !v || (f.type === 'tel' && v.replace(/\D/g, '').length < 9); f.setAttribute('aria-invalid', String(inv)); if (inv && !bad) bad = f; });
+      if (bad) { err.textContent = 'Vyplňte prosím jméno, telefon a e-mail, ať vám můžu termín potvrdit.'; err.hidden = false; bad.focus(); return; }
+      const pick = $('[data-pick]', form);
+      if (pick && (!form.datum.value || !form.cas.value)) { err.textContent = 'Vyberte prosím v kalendáři den a čas.'; err.hidden = false; pick.setAttribute('aria-invalid', 'true'); pick.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       const data = new FormData(form);
       if (data.get('web')) return; // past na roboty
       const btn = $('button[type="submit"]', form); btn.disabled = true;
       try {
         const r = await fetch(form.action, { method: 'POST', body: data, headers: { Accept: 'application/json' } });
         const j = await r.json().catch(() => ({}));
+        if (j.error === 'slot') { err.textContent = 'Tento termín si mezitím někdo zarezervoval. Vyberte prosím jiný.'; err.hidden = false; if (pick && pick.refresh) pick.refresh(); return; }
+        if (j.error === 'email') { err.textContent = 'Zkontrolujte prosím e-mail, na ten vám přijde potvrzení.'; err.hidden = false; form.email.focus(); return; }
         if (!r.ok || !j.ok) throw new Error(j.error || 'send');
-        done(okMsg);
+        done(`<div class="form__msg" role="status"><h3>Díky, rezervace dorazila.</h3><p>Termín ${j.slot || ''} vám potvrdím e-mailem, případně navrhnu jiný. Když to spěchá, zavolejte na <a href="tel:${CFG.phoneIntl}">${CFG.phone}</a>.</p></div>`);
       } catch (_) {
         // záloha: otevřít e-mail s vyplněnou zprávou
-        const lines = [['Jméno', 'jmeno'], ['Telefon', 'telefon'], ['E-mail', 'email'], ['Auto', 'vuz'], ['Služba', 'sluzba'], ['Termín', 'termin'], ['Popis', 'zprava']]
+        const lines = [['Jméno', 'jmeno'], ['Telefon', 'telefon'], ['E-mail', 'email'], ['Auto', 'vuz'], ['Služba', 'sluzba'], ['Den', 'datum'], ['Čas', 'cas'], ['Popis', 'zprava']]
           .map(([l, k]) => (data.get(k) ? `${l}: ${data.get(k)}` : null)).filter(Boolean).join('\n');
         location.href = `mailto:${CFG.email}?subject=${encodeURIComponent('Žádost z webu — ' + (data.get('jmeno') || ''))}&body=${encodeURIComponent(lines)}`;
         done(`<div class="form__msg" role="status"><h3>Otevřel se vám e-mail s vyplněnou žádostí.</h3><p>Stačí ho odeslat. Kdyby se nic neotevřelo, napište na <a href="mailto:${CFG.email}">${CFG.email}</a> nebo zavolejte <a href="tel:${CFG.phoneIntl}">${CFG.phone}</a>.</p></div>`);
